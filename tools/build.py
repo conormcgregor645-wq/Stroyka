@@ -12,12 +12,15 @@
 затираются.
 """
 import html
+import importlib
 from html import escape as html_escape
 import json
 import math
 import os
 import re
 import sys
+from collections import namedtuple
+from datetime import datetime, timedelta, timezone
 from urllib.parse import parse_qs, urlencode, urlparse
 
 # ===== НАСТРОЙКИ =====
@@ -38,6 +41,7 @@ metrika_counter = "113822395"
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import schemes  # noqa: E402  схемы для страниц (инлайн-SVG)
+import calcs  # noqa: E402  формулы калькуляторов для статей
 
 # Превью для соцсетей: assets/og/<страница>.png, 1200×630. Картинки рисует tools/og/render.cjs
 # по списку tools/og/pages.json, который пишет этот скрипт.
@@ -121,14 +125,98 @@ CALCS = [
     ("nalivnoy-pol.html", "Наливной пол", "Наливной пол", "Мешки по толщине слоя"),
     ("kirpich.html", "Кирпич", "Кирпич", "Штуки и раствор"),
 ]
-# Статьи: файл, заголовок (H1), описание для списка, дата публикации (ISO), дата для людей.
+# ===== СТАТЬИ И ОТЛОЖЕННАЯ ПУБЛИКАЦИЯ =====
+# Сборка «на сейчас» по московскому времени. Для проверки можно собрать сайт на любую дату:
+#     BUILD_NOW=2026-12-07T09:00+03:00 python3 tools/build.py
+MSK = timezone(timedelta(hours=3))
+NOW = datetime.fromisoformat(os.environ["BUILD_NOW"]) if os.environ.get("BUILD_NOW") else datetime.now(MSK)
+if NOW.tzinfo is None:
+    NOW = NOW.replace(tzinfo=MSK)
+
+MONTHS = ["января", "февраля", "марта", "апреля", "мая", "июня", "июля", "августа", "сентября", "октября", "ноября", "декабря"]
+Article = namedtuple("Article", "fn title desc iso human calcs module")
+
+
+def art(fn, title, desc, iso, calcs, module=None):
+    d = datetime.fromisoformat(iso)
+    return Article(fn, title, desc, iso, f"{d.day} {MONTHS[d.month - 1]} {d.year}", calcs, module)
+
+
+# Статьи: файл, заголовок (H1), описание для списков, дата и время публикации (МСК),
+# страницы, на которых статья появится в блоке «По теме», модуль с текстом в tools/articles/.
+# Статья собирается, только когда её время наступило: до этого её нет ни в HTML, ни в sitemap,
+# ни в списках. Перенести статью — поменять дату здесь; снять с публикации — поставить дату
+# в будущем или удалить строку (сборка удалит уже созданную страницу).
 ARTICLES = [
-    ("skolko-plitki-na-vannuyu.html",
-     "Сколько плитки нужно на ванную: готовые расчёты для 2×2, 2×3 и 3×3 м",
-     "Таблица с плиткой, упаковками, клеем и затиркой для трёх типовых ванных, как измерить комнату, что вычесть и сколько брать запаса.",
-     "2026-10-29T13:20:00+03:00", "29 октября 2026"),
+    art("skolko-plitki-na-vannuyu.html",
+        "Сколько плитки нужно на ванную: готовые расчёты для 2×2, 2×3 и 3×3 м",
+        "Таблица с плиткой, упаковками, клеем и затиркой для трёх типовых ванных, как измерить комнату, что вычесть и сколько брать запаса.",
+        "2026-10-29T13:20:00+03:00", ["plitka.html", "remont-vannoy.html", "remont-kuhni.html"]),
+    # По одной статье в неделю: понедельник, 09:00 МСК (workflow «Публикация статей»).
+    art("skolko-rulonov-oboev.html",
+        "Сколько рулонов обоев нужно на комнату 12, 15 и 18 м²",
+        "Таблица рулонов шириной 0,53 и 1,06 м для трёх типовых комнат, расчёт по шагам, раппорт и запас.",
+        "2026-11-16T09:00:00+03:00", ["oboi.html", "remont-komnaty.html"], "oboi_rulony"),
+    art("rashod-kraski-na-1-m2.html",
+        "Расход краски на 1 м² стены и потолка: таблица по типам краски",
+        "Сколько литров уходит на квадратный метр в один и два слоя, таблица по типам краски и готовые расчёты для комнат.",
+        "2026-11-23T09:00:00+03:00", ["kraska.html"], "kraska_rashod"),
+    art("skolko-laminata-s-zapasom.html",
+        "Сколько ламината брать с запасом при прямой и диагональной укладке",
+        "Запас 5, 7, 10 и 15%: сколько упаковок нужно на комнаты 12, 20 и 30 м², плюс подложка и плинтус.",
+        "2026-11-30T09:00:00+03:00", ["laminat.html"], "laminat_zapas"),
+    art("chem-vyrovnyat-steny.html",
+        "Штукатурка или шпаклёвка: чем выровнять стены и сколько смеси нужно",
+        "Как выбрать по перепаду стены, сколько мешков штукатурки и шпаклёвки уходит на комнату и в каком порядке работать.",
+        "2026-12-07T09:00:00+03:00", ["shtukaturka.html", "shpaklevka.html"], "vyravnivanie_sten"),
+    art("skolko-sokhnet-styazhka.html",
+        "Сколько сохнут стяжка, штукатурка и наливной пол: сроки до укладки покрытия",
+        "Когда можно ходить, класть плитку и ламинат: сроки по толщине слоя, как проверить влажность и что ускоряет высыхание.",
+        "2026-12-14T09:00:00+03:00", ["styazhka.html", "nalivnoy-pol.html", "shtukaturka.html"], "vremya_vysykhaniya"),
+    art("rashod-plitochnogo-kleya.html",
+        "Расход плиточного клея на 1 м²: таблица по размеру плитки и зубцу шпателя",
+        "Сколько килограммов клея уходит на квадратный метр, какой шпатель выбрать и сколько мешков нужно на пол и стены.",
+        "2026-12-21T09:00:00+03:00", ["plitka.html"], "kley_rashod"),
+    art("materialy-dlya-remonta-vannoy.html",
+        "Материалы для ремонта ванной: полный список с количеством для 2×2 и 3×3 м",
+        "Что купить на ремонт ванной от штукатурки до краски для потолка — с количеством для двух типовых размеров.",
+        "2026-12-28T09:00:00+03:00", ["remont-vannoy.html", "plitka.html"], "vannaya_materialy"),
+    art("skolko-kirpicha-v-1-m2.html",
+        "Сколько кирпича в 1 м² и 1 м³ кладки: одинарный, полуторный, двойной",
+        "Таблица кирпича на квадратный и кубический метр для стен разной толщины, расчёт для типовых стен и раствор.",
+        "2027-01-04T09:00:00+03:00", ["kirpich.html"], "kirpich_m2"),
+    art("kak-poschitat-ploshchad-sten.html",
+        "Как посчитать площадь стен, пола и потолка, в том числе в комнате сложной формы",
+        "Формулы, примеры для типовых комнат, Г-образные комнаты, эркеры, ниши и скошенные потолки.",
+        "2027-01-11T09:00:00+03:00", ["oboi.html", "kraska.html", "plitka.html"], "ploshchad"),
+    art("materialy-dlya-remonta-komnaty.html",
+        "Материалы на ремонт комнаты 15 м²: полный список и количество",
+        "Шпаклёвка, обои или краска, ламинат, плинтус и потолок: что и сколько купить на комнату 15 м² и соседние размеры.",
+        "2027-01-18T09:00:00+03:00", ["remont-komnaty.html"], "komnata_materialy"),
+    art("skolko-gipsokartona-nuzhno.html",
+        "Сколько гипсокартона, профиля и саморезов нужно на стену и комнату",
+        "Листы, профиль, подвесы и саморезы для обшивки стен комнаты и перегородки: таблицы и расчёт по шагам.",
+        "2027-01-25T09:00:00+03:00", ["gipsokarton.html"], "gipsokarton"),
+    art("tolshchina-styazhki-pola.html",
+        "Толщина стяжки пола: какая нужна и сколько смеси уходит на 1 м²",
+        "Минимальная толщина по основанию, расход смеси на квадратный метр и мешки на комнату — для стяжки и наливного пола.",
+        "2027-02-01T09:00:00+03:00", ["styazhka.html", "nalivnoy-pol.html"], "styazhka_tolshchina"),
+    art("uteplenie-balkona.html",
+        "Утепление балкона: сколько утеплителя и пароизоляции нужно",
+        "Плиты, упаковки и плёнка для пола, потолка и стен лоджии трёх размеров, порядок слоёв и толщина утеплителя.",
+        "2027-02-08T09:00:00+03:00", ["uteplitel.html"], "balkon"),
 ]
-ARTICLE_FILES = {a[0] for a in ARTICLES} | {"stati.html"}
+ARTICLE_FILES = {a.fn for a in ARTICLES} | {"stati.html"}
+
+
+def published_articles():
+    """Статьи, время публикации которых наступило, — новые сверху."""
+    return sorted((a for a in ARTICLES if datetime.fromisoformat(a.iso) <= NOW), key=lambda a: a.iso, reverse=True)
+
+
+def related_cards(fn):
+    """Карточки опубликованных статей для блока «По теме» на странице fn."""
+    return [article_card(a) for a in published_articles() if fn in a.calcs]
 # Хабы «Ремонт под ключ» и их общий список — пункт меню «Ремонт под ключ».
 HUB_FILES = {"remont.html", "remont-vannoy.html", "remont-kuhni.html", "remont-komnaty.html"}
 
@@ -415,6 +503,9 @@ def calc_page(fn, title, desc, h1, calc_type, buy_title, plan_title, inputs, how
         CALC_OPENINGS.add(calc_type)
     hub = HUB_LINKS.get(fn)
     hub_html = f'\n<p class="hub-link"><a href="{hub[0]}">{hub[1]} →</a></p>' if hub else ""
+    # «По теме»: свои карточки (related) и опубликованные статьи для этой страницы.
+    cards = related + "".join(related_cards(fn))
+    related = f'<h2>По теме</h2>\n<div class="posts">{cards}</div>' if cards else ""
     main = f'''<main class="wrap calc-page">
 <nav class="breadcrumbs" aria-label="Хлебные крошки"><a href="index.html">Главная</a><span aria-hidden="true">→</span><span>{h1}</span></nav>
 <div class="calc-head"><h1>{h1}</h1><span class="calc-tagline">Формулы как у мастеров · Без регистрации</span></div>
@@ -487,7 +578,7 @@ def build_index():
 </div></section>
 <section class="wrap useful">
 <h2>Полезное</h2>
-<div class="posts">{"".join(article_card(a) for a in ARTICLES)}</div>
+<div class="posts">{"".join(article_card(a) for a in published_articles()[:3])}</div>{'<p class="useful-all"><a href="stati.html">Все статьи →</a></p>' if len(published_articles()) > 3 else ""}
 </section>
 <section class="wrap home-faq">
 {faq_html(faq, open_cards=True)}
@@ -522,7 +613,7 @@ def build_tile():
               [("Какой запас плитки брать?", "При прямой укладке — 10%, при диагональной — 15%, для сложных раскладок (ёлочка, модульная) — до 20%. Для крупного формата от 60×60 запас лучше не уменьшать: такую плитку сложно резать без сколов."),
                ("Как посчитать плитку для ванной?", "Выберите «Пол и стены», введите размеры ванной и добавьте дверь. Если стены облицовываются не до потолка, укажите вместо высоты комнаты высоту укладки."),
                ("Сколько клея нужно на 1 м² плитки?", "В среднем 3,5–6 кг на м² в зависимости от размера плитки и ровности основания. Точный расход указан на мешке клея.")],
-              related='<h2>По теме</h2>\n<div class="posts">' + article_card(ARTICLES[0]) + "</div>")
+              )
 
 
 def build_wallpaper():
@@ -743,8 +834,8 @@ def build_screed():
                ("Что выгоднее — готовая смесь или цемент с песком?", "Цемент с песком дешевле в 1,5–2 раза, но требуют точной дозировки и бетономешалки. Готовая смесь удобнее на небольших площадях."),
                ("Сколько мешков ЦПС нужно на 1 м² стяжки толщиной 5 см?", "Около 100 кг, то есть 2,5 мешка по 40 кг."),
                ("Когда можно ходить по стяжке?", "Обычно через 2–3 дня, а класть ламинат или плитку — после полного высыхания: около недели на каждый сантиметр толщины для цементной стяжки.")],
-              related='<h2>По теме</h2>\n<div class="posts">' + calc_card("nalivnoy-pol.html", "Калькулятор наливного пола",
-                  "Смесь в килограммах и мешках по толщине слоя для тонкого выравнивания пола.") + "</div>")
+              related=calc_card("nalivnoy-pol.html", "Калькулятор наливного пола",
+                  "Смесь в килограммах и мешках по толщине слоя для тонкого выравнивания пола."))
 
 
 def build_selflevel():
@@ -790,8 +881,8 @@ def build_selflevel():
                 "Да. Грунтовка уменьшает впитывание основания, чтобы вода из смеси не уходила в бетон раньше времени, и улучшает сцепление. Без неё на поверхности могут появиться пузыри и трещины. Ориентир расхода — около 0,15 л на м², точный указан на ёмкости."),
                ("Как измерить перепад пола?",
                 "Лазерным нивелиром или длинным уровнем с правилом найдите самую высокую и самую низкую точку пола. Над самой высокой точкой будет самый тонкий слой — не меньше, чем допускает инструкция смеси. В самом низком месте слой толще на величину перепада. Эти два значения и вводите в калькулятор.")],
-              related='<h2>По теме</h2>\n<div class="posts">' + calc_card("styazhka.html", "Калькулятор стяжки пола",
-                  "Мешки сухой смеси или цемент с песком — если перепад большой и нужен толстый слой.") + "</div>",
+              related=calc_card("styazhka.html", "Калькулятор стяжки пола",
+                  "Мешки сухой смеси или цемент с песком — если перепад большой и нужен толстый слой."),
               lastmod="2026-11-08")
 
 
@@ -820,7 +911,7 @@ def build_brick():
               "Калькулятор кирпича",
               "brick", "Купить кирпич и цемент", "План стен", inputs, how, norms,
               [("Сколько кирпича в 1 м² кладки?", "Одинарного с учётом швов: 51 шт. в полкирпича и 103 шт. в кирпич. Полуторного — 39 и 78, двойного — 26 и 52."),
-               ("Сколько нужно раствора на кладку?", "Раствор занимает около 20–24% объёма кладки: на 1 м³ стены из одинарного кирпича (≈ 394 шт. с учётом швов) уходит 0,2–0,24 м³ раствора."),
+               ("Сколько нужно раствора на кладку?", f"Раствор занимает около 20–24% объёма кладки: на 1 м³ стены в кирпич из одинарного кирпича (≈ {round(per_m2(65, 1) / 0.25)} шт. с учётом швов) уходит 0,2–0,24 м³ раствора."),
                ("Какой запас кирпича брать?", "5% на бой при перевозке и подрезке. Лицевой кирпич лучше брать из одной партии с запасом 5–10%: оттенок разных партий отличается."),
                ("Как учитывать окна и двери?", "Добавьте проёмы в калькулятор — их площадь вычтется из площади кладки. Перемычки над проёмами в расчёт не входят.")])
 
@@ -834,7 +925,7 @@ def calc_card(fn, title, desc):
 
 
 def article_card(a):
-    fn, title, desc, _, human = a
+    fn, title, desc, human = a.fn, a.title, a.desc, a.human
     return (f'<a class="post-card" href="{fn}"><span class="eyebrow">Статья · {human}</span>'
             f'<span class="post-title">{title}</span><span class="post-desc">{desc}</span>'
             f'<span class="post-go">Читать →</span></a>')
@@ -924,7 +1015,8 @@ def plitka_link(surface, L, W, H, a, b, per_pack, door=True):
 
 
 def build_stati():
-    cards = "".join(article_card(a) for a in ARTICLES)
+    arts = published_articles()
+    cards = "".join(article_card(a) for a in arts)
     main = f"""<main class="wrap calc-page">
 <nav class="breadcrumbs" aria-label="Хлебные крошки"><a href="index.html">Главная</a><span aria-hidden="true">→</span><span>Статьи</span></nav>
 <div class="calc-head"><h1>Статьи</h1><span class="calc-tagline">Готовые расчёты материалов для ремонта</span></div>
@@ -933,11 +1025,11 @@ def build_stati():
 </main>"""
     page("stati.html", "Статьи о ремонте: готовые расчёты материалов — Метраж",
          "Статьи о ремонте с готовыми расчётами: сколько плитки, обоев, краски и других материалов нужно на комнату, как измерить помещение и сколько брать запаса.",
-         main, crumb="Статьи", app=False, lastmod=ARTICLES[0][3][:10], og_title="Статьи о ремонте")
+         main, crumb="Статьи", app=False, lastmod=arts[0].iso[:10], og_title="Статьи о ремонте")
 
 
 def build_article_tiles():
-    fn, h1, card_desc, iso, human = ARTICLES[0]
+    fn, h1, card_desc, iso, human = ARTICLES[0][:5]
     H, door = 2.5, 0.7 * 2.0
     rows_tiles, rows_mix, results = [], [], {}
     for L, W in [(2, 2), (2, 3), (3, 3)]:
@@ -1142,7 +1234,6 @@ def hub_bath():
         # Сантехника AM.PM — отдельной строкой под Максидомом (только в хабе ванной).
         "ampm": [("AMPM_SMESITELI", "Смесители AM.PM"), ("AMPM_VANNY", "Ванны AM.PM"), ("AMPM_MEBEL", "Мебель для ванной AM.PM")],
         "kuvalda": [("KUV_PLITKA", "Инструмент для плитки — Кувалда"), ("KUV_SHTUKATURNY", "Инструмент для штукатурки — Кувалда")],
-        "article": True,
         "faq": [("С чего начинать ремонт ванной?", "С демонтажа и сантехники: трубы и выводы под смесители разводят до выравнивания стен. Дальше по порядку — штукатурка, стяжка, гидроизоляция, плитка и потолок."),
                 ("Какой запас плитки брать на ванную?", "10% при прямой укладке и 15% при диагональной. Плитку берут сразу и из одной партии: тон и калибр у разных партий отличаются."),
                 ("Нужно ли штукатурить стены под плитку?", "Если перепад больше 3–5 мм на 2 м — да. Плиточным клеем можно выровнять 1–3 мм, но толстый слой клея дороже штукатурки и дольше сохнет."),
@@ -1198,7 +1289,6 @@ def hub_kitchen():
         "buy": ("Купить материалы для кухни", "Плитку для фартука, краску, обои и ламинат можно выбрать в одном магазине.",
                 "PLITKA", [("KLEY_PLITOCHNY", "Клей для плитки"), ("KRASKA", "Краска"), ("OBOI", "Обои"), ("LAMINAT", "Ламинат")]),
         "kuvalda": [("KUV_MALYARNY", "Малярный инструмент — Кувалда"), ("KUV_PLITKA", "Инструмент для плитки — Кувалда")],
-        "article": True,
         "faq": [("Какого размера делать фартук на кухне?", "Стандартная высота — 0,6 м: от столешницы на высоте 0,85–0,9 м до навесных шкафов. Длина — вся рабочая зона, обычно 2–3 м. Если над плитой нет шкафа, фартук там поднимают до вытяжки."),
                 ("Что лучше на кухне — краска или обои?", "Моющаяся краска практичнее у плиты и мойки: её можно протирать. Обои подходят для обеденной зоны. Переключатель «Стены» пересчитывает этап."),
                 ("Ламинат или плитка на пол кухни?", "Плитка не боится воды и подходит к тёплому полу. Влагостойкий ламинат теплее на ощупь и дешевле в укладке. Переключатель «Пол» пересчитывает этап."),
@@ -1252,7 +1342,6 @@ def hub_room():
         "buy": ("Купить материалы для комнаты", "Обои, краску, ламинат и смеси можно выбрать в одном магазине.",
                 "LAMINAT", [("OBOI", "Обои"), ("KRASKA", "Краска"), ("OSTALNOE", "Шпаклёвка и утеплитель")]),
         "kuvalda": [("KUV_MALYARNY", "Малярный инструмент — Кувалда"), ("KUV_SHTUKATURNY", "Инструмент для штукатурки — Кувалда")],
-        "article": False,
         "faq": [("В каком порядке делать ремонт комнаты?", "Сверху вниз и от грязных работ к чистым: утепление и электрика, выравнивание стен, шпаклёвка, потолок, обои или покраска, пол, плинтус."),
                 ("Сколько обоев нужно на комнату 3×4 м?", "При высоте 2,5 м, двери 0,8×2 м и окне 1,5×1,5 м — около 4 рулонов метровых обоев без подгонки рисунка. Точнее — по кнопке «Уточнить в калькуляторе»."),
                 ("Нужно ли утеплять наружную стену изнутри?", "Только если стена промерзает и утеплить её снаружи нельзя. Изнутри обязательно кладут пароизоляцию, иначе в утеплителе будет конденсат."),
@@ -1292,7 +1381,8 @@ def build_hub(h):
             + openings() + h["toggles"])
     stages = "".join(hub_stage_html(i, st) for i, st in enumerate(h["stages"]))
     data = json.dumps(hub_data(h), ensure_ascii=False).replace("</", "<\\/")
-    related = ('<h2>По теме</h2>\n<div class="posts">' + article_card(ARTICLES[0]) + "</div>") if h["article"] else ""
+    arts = "".join(related_cards(h["fn"]))
+    related = f'<h2>По теме</h2>\n<div class="posts">{arts}</div>' if arts else ""
     others = "".join(f'<a href="{o["fn"]}">{o["short"]} →</a>' for o in HUBS if o["fn"] != h["fn"])
     main = f'''<main class="wrap calc-page hub-page">
 <nav class="breadcrumbs" aria-label="Хлебные крошки"><a href="index.html">Главная</a><span aria-hidden="true">→</span><a href="remont.html">Ремонт под ключ</a><span aria-hidden="true">→</span><span>{h["crumb"]}</span></nav>
@@ -1361,6 +1451,124 @@ def build_hubs():
          "Расчёт материалов на ремонт под ключ: ванная, кухня и комната по этапам — штукатурка, стяжка, плитка, обои, краска, ламинат. Бесплатно и без регистрации.",
          main, crumb="Ремонт под ключ", app=False, lastmod="2026-10-29", og_title="Ремонт под ключ",
          og_icon=ICONS["shtukaturka"])
+
+
+# ---------- статьи по расписанию (тексты — tools/articles/*.py) ----------
+
+# Для проверки статей: CHECKS_OUT=файл.json python3 tools/build.py — в файл попадут ссылки «Посчитать»
+# из статей и числа, которые должен показать калькулятор (tools/check_articles.js сверяет их в браузере).
+CHECKS = []
+# Строки результата калькулятора, которые сверяются вместе с главным числом.
+CHECK_ROWS = {"tile": [("Плиточный клей", "glue")], "paint": [("Краски с запасом", "liters")],
+              "laminate": [("Подложка", "underlay"), ("Плинтус", "plinths")], "plaster": [("Смеси с запасом", "kg")],
+              "putty": [("Стартовая шпаклёвка", "start")], "insulation": [("Плит ", "boards")],
+              "screed": [("Смеси с запасом", "kg"), ("Цемент М500", "cement")], "selflevel": [("Смесь с запасом", "kg")],
+              "brick": [("Раствор", "mortar_m3")], "drywall": [("Саморезы по ГКЛ", "screws")], "wallpaper": [("Полос (полотен)", "strips")]}
+
+
+class Calc:
+    """Один расчёт для статьи: значения полей калькулятора (по умолчанию — как на его странице),
+    результат по тем же формулам (tools/calcs.py) и ссылка на калькулятор с этими значениями."""
+
+    def __init__(self, calc_type, ops=(), **fields):
+        self.type = calc_type
+        self.v = dict(CALC_DEFAULTS[calc_type])
+        self.v.update({k: str(x) for k, x in fields.items()})
+        self.ops = list(ops)
+        self.r = calcs.CALCULATORS[calc_type](self.v, calcs.visible_ops(calc_type, self.v, self.ops))
+        q = dict(self.v)
+        if calc_type in CALC_OPENINGS:
+            q["o"] = ",".join(f"{k}:{w:g}x{h:g}x{c}" for k, w, h, c in self.ops)
+        self.href = CALC_PAGES[calc_type] + "?" + urlencode(q)
+        self.url = html.escape(self.href)
+        CHECKS.append({"url": self.href, "big": self.r["big"],
+                       "rows": [[label, calcs.fmt(self.r[key])] for label, key in CHECK_ROWS.get(calc_type, []) if self.r.get(key)]})
+
+    def __getitem__(self, key):
+        return self.r[key]
+
+
+class Kit:
+    """Что статья получает из сборки: расчёты, форматирование, таблицы, кнопки и ссылки на магазины."""
+    calc = Calc
+    fmt = staticmethod(calcs.fmt)
+    plural = staticmethod(calcs.plural)
+    up = staticmethod(calcs.up)
+    table = staticmethod(table)
+    buy = staticmethod(buy_static)
+    shop_row = staticmethod(ampm_row)
+
+    @staticmethod
+    def n(x, one, few, many, digits=0):
+        return f"{calcs.fmt(x, digits)} {calcs.plural(x, one, few, many)}"
+
+    @staticmethod
+    def btn(href, text="Посчитать для своей комнаты"):
+        return f'<p class="cta"><a class="btn-primary" href="{href}">{text}</a></p>'
+
+    @staticmethod
+    def hub_url(fn, ops, **fields):
+        q = {k: str(x) for k, x in fields.items()}
+        q["o"] = ",".join(f"{k}:{w:g}x{h:g}x{c}" for k, w, h, c in ops)
+        return html.escape(fn + "?" + urlencode(q))
+
+    @staticmethod
+    def card(fn):
+        """Карточка другой статьи (только если она уже опубликована) — для ссылок «Читайте также»."""
+        a = next((a for a in published_articles() if a.fn == fn), None)
+        return article_card(a) if a else ""
+
+
+def article_ld(a, desc):
+    return {"@context": "https://schema.org", "@type": "Article", "headline": a.title, "description": desc,
+            "datePublished": a.iso, "dateModified": a.iso, "inLanguage": "ru", "mainEntityOfPage": SITE_URL + a.fn,
+            "author": {"@type": "Organization", "name": SITE_NAME, "url": SITE_URL},
+            "publisher": {"@type": "Organization", "name": SITE_NAME, "url": SITE_URL}}
+
+
+def build_article(a):
+    """Статья из модуля tools/articles/<модуль>.py: модуль отдаёт тексты, сборка — разметку страницы."""
+    mod = importlib.import_module("articles." + a.module)
+    d = mod.render(Kit)
+    also = "".join(Kit.card(fn) for fn in d.get("also", []))
+    main = f"""<main class="wrap calc-page article-page">
+<nav class="breadcrumbs" aria-label="Хлебные крошки"><a href="index.html">Главная</a><span aria-hidden="true">→</span><a href="stati.html">Статьи</a><span aria-hidden="true">→</span><span>{d["crumb"]}</span></nav>
+<article class="article post">
+<header class="post-head">
+<h1>{a.title}</h1>
+<p class="post-meta"><time datetime="{a.iso}">{a.human}</time> · Метраж</p>
+</header>
+<p class="post-lead">{d["lead"]}</p>
+{d["body"]}
+{d["buy"]}
+{faq_html(d["faq"])}
+{f'<h2>Читайте также</h2>{chr(10)}<div class="posts">{also}</div>' if also else ""}
+</article>
+</main>"""
+    page(a.fn, d["title"], d["description"], main, d["faq"], crumb=d["crumb"], trail=[("Статьи", "stati.html")],
+         ld_extra=[article_ld(a, d["description"])], app=False, lastmod=a.iso[:10],
+         og_title=d["og_title"], og_icon=ICONS[d["icon"]])
+    # Превью для соцсетей рисуется заранее (tools/og/articles/) и попадает на сайт в день публикации.
+    src = os.path.join(ROOT, "tools", "og", "articles", a.fn[:-5] + ".png")
+    dst = os.path.join(ROOT, "assets", "og", a.fn[:-5] + ".png")
+    if os.path.exists(src) and (not os.path.exists(dst) or open(src, "rb").read() != open(dst, "rb").read()):
+        with open(src, "rb") as f_in, open(dst, "wb") as f_out:
+            f_out.write(f_in.read())
+
+
+def build_articles():
+    """Собирает статьи, время которых наступило, и убирает с сайта те, что ещё не наступили
+    (например, после переноса даты): страницу и превью."""
+    live = {a.fn for a in published_articles()}
+    for a in ARTICLES:
+        if a.module is None:
+            continue
+        if a.fn in live:
+            build_article(a)
+        else:
+            for path in (os.path.join(ROOT, a.fn), os.path.join(ROOT, "assets", "og", a.fn[:-5] + ".png")):
+                if os.path.exists(path):
+                    os.remove(path)
 
 
 # ---------- служебные страницы ----------
@@ -1491,6 +1699,7 @@ if __name__ == "__main__":
     build_hubs()
     build_index()   # после хабов: на главной их карточки
     build_article_tiles()
+    build_articles()
     build_stati()
     build_privacy()
     build_about()
@@ -1499,4 +1708,7 @@ if __name__ == "__main__":
     build_seo_files()
     with open(os.path.join(ROOT, "tools", "og", "pages.json"), "w", encoding="utf-8") as f:
         json.dump(OG_PAGES, f, ensure_ascii=False, indent=1)
+    if os.environ.get("CHECKS_OUT"):
+        with open(os.environ["CHECKS_OUT"], "w", encoding="utf-8") as f:
+            json.dump(CHECKS, f, ensure_ascii=False, indent=1)
     print(f"Собрано страниц: {len(SITEMAP) + 1}, sitemap: {len(SITEMAP)} адресов, SITE_URL = {SITE_URL}")

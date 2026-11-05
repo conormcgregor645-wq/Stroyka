@@ -1,0 +1,81 @@
+# Публикация статей по расписанию.
+#
+# Каждый понедельник в 09:00 по Москве (06:00 UTC) собирает сайт из main. Сборка
+# (tools/build.py) включает только те статьи из списка ARTICLES, время публикации
+# которых уже наступило, — так в нужный понедельник появляется очередная статья:
+# её страница, строка в sitemap.xml, карточки в «Статьях», на главной и в блоках
+# «По теме». Если ничего не изменилось, workflow ничего не делает.
+# Если GitHub задержит или пропустит запуск, повторы идут в 06:30 и 07:00 UTC.
+#
+# Перенести или снять статью с публикации: поменять её дату в ARTICLES
+# (tools/build.py) или удалить строку. Отключить автопубликацию: Actions →
+# «Публикация статей» → «…» → Disable workflow. Опубликовать то, что уже должно
+# выйти, не дожидаясь понедельника: Actions → «Публикация статей» → Run workflow.
+name: Публикация статей
+
+on:
+  schedule:
+    - cron: "0 6 * * 1"
+    - cron: "30 6 * * 1"
+    - cron: "0 7 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pages: write
+
+concurrency:
+  group: publish-articles
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Собрать сайт на сегодняшнюю дату
+        run: python3 tools/build.py
+
+      - name: Закоммитить новые статьи в main
+        id: commit
+        run: |
+          if [ -z "$(git status --porcelain)" ]; then
+            echo "Новых статей нет, сайт не изменился. Ничего не делаю."
+            exit 0
+          fi
+          # Название — из <h1> новых страниц статей (новые .html в корне сайта).
+          titles=""
+          for f in $(git status --porcelain -- '*.html' | awk '$1 == "??" && $2 !~ /\// {print $2}'); do
+            t=$(grep -o -m1 '<h1>[^<]*</h1>' "$f" | sed -e 's/<[^>]*>//g' -e 's/&nbsp;/ /g')
+            titles="${titles:+$titles; }$t"
+          done
+          if [ -n "$titles" ]; then msg="Публикация статьи: $titles"; else msg="Пересборка сайта по расписанию публикаций"; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          echo "before=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+          git add -A
+          git commit -m "$msg"
+          git push origin HEAD:main
+          echo "pushed=true" >> "$GITHUB_OUTPUT"
+          echo "$msg"
+
+      - name: Пересобрать GitHub Pages
+        if: steps.commit.outputs.pushed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api -X POST "repos/${{ github.repository }}/pages/builds" \
+            || echo "::warning::Не удалось запросить сборку Pages — она запустится от пуша в main."
+
+      # Пуш из Actions не запускает workflow IndexNow, поэтому сообщаем Яндексу отсюда.
+      # Ошибка здесь не роняет публикацию — только предупреждение.
+      - name: Сообщить Яндексу о новых страницах (IndexNow)
+        if: steps.commit.outputs.pushed == 'true'
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash tools/indexnow.sh "${{ steps.commit.outputs.before }}" HEAD
