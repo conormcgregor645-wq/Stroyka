@@ -872,9 +872,10 @@ def ad_mark(advertiser, inn, urls):
     return f'<p class="ad-mark">Реклама. {html.escape(advertiser, quote=False)}, ИНН {inn}, erid: {", ".join(erids_of(urls))}</p>'
 
 
-def ampm_row(items, title=None):
-    """Строка AM.PM под блоком Максидома: свои кнопки (обводкой) и своя маркировка. items — [(ключ, подпись)]."""
-    links, _, advertiser, inn, shop_id = shop_config("SHOP_AMPM")
+def ampm_row(items, title=None, shop="SHOP_AMPM"):
+    """Строка другого магазина (AM.PM, Кувалда) под блоком Максидома: свои кнопки и своя маркировка.
+    items — [(ключ, подпись)]."""
+    links, _, advertiser, inn, shop_id = shop_config(shop)
     head = f'<h3 class="buy-sub">{title}</h3>' if title else ""
     btns = "".join(aff_link(links[k], k, t, "buy-small", shop_id) for k, t in items)
     return (f'<div class="buy-second">{head}<div class="buy-extra">{btns}</div>'
@@ -979,7 +980,8 @@ def build_article_tiles():
     buy = buy_static("Купить плитку, клей и затирку",
                      "Плитку, клей и затирку можно выбрать в одном магазине — так проще собрать всё к началу работ.",
                      "PLITKA", [("KLEY_PLITOCHNY", "Клей для плитки"), ("ZATIRKA", "Затирка")],
-                     ampm_row([("AMPM_SANTEHNIKA", "Сантехника AM.PM")]))
+                     ampm_row([("AMPM_SANTEHNIKA", "Сантехника AM.PM")])
+                     + ampm_row([("KUV_PLITKA", "Инструмент для плитки — Кувалда")], shop="SHOP_KUVALDA"))
 
     main = f"""<main class="wrap calc-page article-page">
 <nav class="breadcrumbs" aria-label="Хлебные крошки"><a href="index.html">Главная</a><span aria-hidden="true">→</span><a href="stati.html">Статьи</a><span aria-hidden="true">→</span><span>Сколько плитки нужно на ванную</span></nav>
@@ -1139,6 +1141,7 @@ def hub_bath():
                 "PLITKA", [("KLEY_PLITOCHNY", "Клей для плитки"), ("ZATIRKA", "Затирка"), ("OSTALNOE", "Штукатурка и стяжка"), ("KRASKA", "Краска")]),
         # Сантехника AM.PM — отдельной строкой под Максидомом (только в хабе ванной).
         "ampm": [("AMPM_SMESITELI", "Смесители AM.PM"), ("AMPM_VANNY", "Ванны AM.PM"), ("AMPM_MEBEL", "Мебель для ванной AM.PM")],
+        "kuvalda": [("KUV_PLITKA", "Инструмент для плитки — Кувалда"), ("KUV_SHTUKATURNY", "Инструмент для штукатурки — Кувалда")],
         "article": True,
         "faq": [("С чего начинать ремонт ванной?", "С демонтажа и сантехники: трубы и выводы под смесители разводят до выравнивания стен. Дальше по порядку — штукатурка, стяжка, гидроизоляция, плитка и потолок."),
                 ("Какой запас плитки брать на ванную?", "10% при прямой укладке и 15% при диагональной. Плитку берут сразу и из одной партии: тон и калибр у разных партий отличаются."),
@@ -1194,6 +1197,7 @@ def hub_kitchen():
         "stages": stages, "icon": ICONS["kraska"],
         "buy": ("Купить материалы для кухни", "Плитку для фартука, краску, обои и ламинат можно выбрать в одном магазине.",
                 "PLITKA", [("KLEY_PLITOCHNY", "Клей для плитки"), ("KRASKA", "Краска"), ("OBOI", "Обои"), ("LAMINAT", "Ламинат")]),
+        "kuvalda": [("KUV_MALYARNY", "Малярный инструмент — Кувалда"), ("KUV_PLITKA", "Инструмент для плитки — Кувалда")],
         "article": True,
         "faq": [("Какого размера делать фартук на кухне?", "Стандартная высота — 0,6 м: от столешницы на высоте 0,85–0,9 м до навесных шкафов. Длина — вся рабочая зона, обычно 2–3 м. Если над плитой нет шкафа, фартук там поднимают до вытяжки."),
                 ("Что лучше на кухне — краска или обои?", "Моющаяся краска практичнее у плиты и мойки: её можно протирать. Обои подходят для обеденной зоны. Переключатель «Стены» пересчитывает этап."),
@@ -1247,6 +1251,7 @@ def hub_room():
         "stages": stages, "icon": ICONS["oboi"],
         "buy": ("Купить материалы для комнаты", "Обои, краску, ламинат и смеси можно выбрать в одном магазине.",
                 "LAMINAT", [("OBOI", "Обои"), ("KRASKA", "Краска"), ("OSTALNOE", "Шпаклёвка и утеплитель")]),
+        "kuvalda": [("KUV_MALYARNY", "Малярный инструмент — Кувалда"), ("KUV_SHTUKATURNY", "Инструмент для штукатурки — Кувалда")],
         "article": False,
         "faq": [("В каком порядке делать ремонт комнаты?", "Сверху вниз и от грязных работ к чистым: утепление и электрика, выравнивание стен, шпаклёвка, потолок, обои или покраска, пол, плинтус."),
                 ("Сколько обоев нужно на комнату 3×4 м?", "При высоте 2,5 м, двери 0,8×2 м и окне 1,5×1,5 м — около 4 рулонов метровых обоев без подгонки рисунка. Точнее — по кнопке «Уточнить в калькуляторе»."),
@@ -1306,7 +1311,8 @@ def build_hub(h):
 </section>
 </div>
 <script type="application/json" id="hub-data">{data}</script>
-{buy_static(*h["buy"], second=ampm_row(h["ampm"], "Сантехника для ванной") if h.get("ampm") else "")}
+{buy_static(*h["buy"], second=(ampm_row(h["ampm"], "Сантехника для ванной") if h.get("ampm") else "")
+           + (ampm_row(h["kuvalda"], "Инструмент для ремонта", shop="SHOP_KUVALDA") if h.get("kuvalda") else ""))}
 {AD_SLOT}
 <article class="article">
 {faq_html(h["faq"])}

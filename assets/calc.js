@@ -217,7 +217,7 @@
       // Маркировка рекламы: erid берём из каждой использованной ссылки.
       var erids = used.map(function (k) { return eridOf(links[k]); }).filter(function (e, i, all) { return e && all.indexOf(e) === i; });
       html += '<p class="ad-mark">Реклама. ' + esc(shop.advertiser) + ", ИНН " + esc(shop.inn) + ", erid: " + esc(erids.join(", ")) + "</p>";
-      html += secondShop(window.SHOP_AMPM);
+      html += secondShop(window.SHOP_AMPM) + secondShop(window.SHOP_KUVALDA);
     }
     // Перерисовываем только при изменении, чтобы не сбивать фокус и наведение.
     if (html !== buyKey) {
@@ -226,7 +226,7 @@
     }
   }
 
-  // Другой магазин (AM.PM) — отдельной строкой под Максидомом, со своей маркировкой.
+  // Другой магазин (AM.PM, Кувалда) — отдельной строкой под Максидомом, со своей маркировкой.
   function secondShop(s2) {
     var items = s2 && ((s2.pages || {})[type] || []).filter(function (x) { return s2.links[x[0]]; });
     if (!items || !items.length) return "";
