@@ -48,7 +48,7 @@ window.SHOP = {
 window.SHOP_AMPM = {
   id: "ampm",
   title: "Сантехника для ванной",
-  advertiser: "ООО \"ЭКСТРА МАСТЕР\"",
+  advertiser: "ООО «ЭКСТРА МАСТЕР»",
   inn: "7743213001",
   links: {
     AMPM_SANTEHNIKA: "https://yyczo.com/c/we7urcypbvfe6c34cc86bf06c3ed2a/?erid=2bL9aMPo2e49hMef4rrTymdJeK&ulp=https%3A%2F%2Fampm-store.ru%2F",
@@ -58,5 +58,32 @@ window.SHOP_AMPM = {
   },
   pages: {
     tile: [["AMPM_SANTEHNIKA", "Сантехника AM.PM"]]
+  }
+};
+
+/*
+ * Кувалда — инструмент (оплата за клики, CPC). Своя строка и своя маркировка под блоком Максидома.
+ * Подписи кнопок — обязательно с названием магазина (правила CPC). Кликать по ссылкам самим нельзя.
+ */
+window.SHOP_KUVALDA = {
+  id: "kuvalda",
+  title: "Инструмент для работы",
+  advertiser: "ООО «ЭнтузиастС»",
+  inn: "6319060894",
+  links: {
+    KUV_PLITKA: "https://xyowz.com/c/dd1xqmppoofe6c34cc86192458126a/?erid=2bL9aMPo2e49hMef4rrU6Hf9SQ&ulp=https%3A%2F%2Fwww.kuvalda.ru%2Fcatalog%2F5468%2F",
+    KUV_MALYARNY: "https://xyowz.com/c/dd1xqmppoofe6c34cc86192458126a/?erid=2bL9aMPo2e49hMef4rrU6Hf9SQ&ulp=https%3A%2F%2Fwww.kuvalda.ru%2Fcatalog%2F3556%2F",
+    KUV_SHTUKATURNY: "https://xyowz.com/c/dd1xqmppoofe6c34cc86192458126a/?erid=2bL9aMPo2e49hMef4rrU6Hf9SQ&ulp=https%3A%2F%2Fwww.kuvalda.ru%2Fcatalog%2F3516%2F",
+    KUV_BETON: "https://xyowz.com/c/dd1xqmppoofe6c34cc86192458126a/?erid=2bL9aMPo2e49hMef4rrU6Hf9SQ&ulp=https%3A%2F%2Fwww.kuvalda.ru%2Fcatalog%2F5087%2F"
+  },
+  pages: {
+    tile: [["KUV_PLITKA", "Инструмент для плитки — Кувалда"]],
+    paint: [["KUV_MALYARNY", "Малярный инструмент — Кувалда"]],
+    wallpaper: [["KUV_MALYARNY", "Малярный инструмент — Кувалда"]],
+    plaster: [["KUV_SHTUKATURNY", "Инструмент для штукатурки — Кувалда"]],
+    putty: [["KUV_SHTUKATURNY", "Инструмент для штукатурки — Кувалда"]],
+    drywall: [["KUV_SHTUKATURNY", "Инструмент для отделки — Кувалда"]],
+    screed: [["KUV_BETON", "Оборудование для раствора — Кувалда"]],
+    brick: [["KUV_BETON", "Оборудование для раствора — Кувалда"]]
   }
 };
