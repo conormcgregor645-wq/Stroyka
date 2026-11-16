@@ -85,6 +85,11 @@
   "icon": "<svg width=\"34\" height=\"34\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"#1E2226\" stroke-width=\"1.6\" stroke-linejoin=\"round\" aria-hidden=\"true\"><rect x=\"3\" y=\"3\" width=\"8\" height=\"8\"/><rect x=\"13\" y=\"3\" width=\"8\" height=\"8\"/><rect x=\"3\" y=\"13\" width=\"8\" height=\"8\"/><rect x=\"13\" y=\"13\" width=\"8\" height=\"8\" fill=\"#D9622B\"/></svg>"
  },
  {
+  "slug": "skolko-rulonov-oboev",
+  "title": "Сколько рулонов обоев нужно на комнату",
+  "icon": "<svg width=\"34\" height=\"34\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"#1E2226\" stroke-width=\"1.6\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M5 4h11v16H5z\"/><circle cx=\"16\" cy=\"8\" r=\"4\" fill=\"#D9622B\"/><path d=\"M8 8v8M11 8v8\"/></svg>"
+ },
+ {
   "slug": "stati",
   "title": "Статьи о ремонте",
   "icon": ""
