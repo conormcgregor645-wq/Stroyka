@@ -90,6 +90,11 @@
   "icon": "<svg width=\"34\" height=\"34\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"#1E2226\" stroke-width=\"1.6\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M5 4h11v16H5z\"/><circle cx=\"16\" cy=\"8\" r=\"4\" fill=\"#D9622B\"/><path d=\"M8 8v8M11 8v8\"/></svg>"
  },
  {
+  "slug": "rashod-kraski-na-1-m2",
+  "title": "Расход краски на 1 м² стены и потолка",
+  "icon": "<svg width=\"34\" height=\"34\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"#1E2226\" stroke-width=\"1.6\" stroke-linejoin=\"round\" aria-hidden=\"true\"><rect x=\"3\" y=\"3\" width=\"15\" height=\"6\" rx=\"1\" fill=\"#D9622B\"/><path d=\"M18 6h3v5h-9v3M10 14h4v7h-4z\"/></svg>"
+ },
+ {
   "slug": "stati",
   "title": "Статьи о ремонте",
   "icon": ""
