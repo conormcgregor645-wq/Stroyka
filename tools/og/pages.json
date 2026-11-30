@@ -95,6 +95,11 @@
   "icon": "<svg width=\"34\" height=\"34\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"#1E2226\" stroke-width=\"1.6\" stroke-linejoin=\"round\" aria-hidden=\"true\"><rect x=\"3\" y=\"3\" width=\"15\" height=\"6\" rx=\"1\" fill=\"#D9622B\"/><path d=\"M18 6h3v5h-9v3M10 14h4v7h-4z\"/></svg>"
  },
  {
+  "slug": "skolko-laminata-s-zapasom",
+  "title": "Сколько ламината брать с запасом",
+  "icon": "<svg width=\"34\" height=\"34\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"#1E2226\" stroke-width=\"1.6\" stroke-linejoin=\"round\" aria-hidden=\"true\"><rect x=\"2\" y=\"4\" width=\"20\" height=\"16\"/><path d=\"M2 9.3h20M2 14.6h20M12 4v5.3M7 9.3v5.3M17 9.3v5.3M12 14.6V20\"/><rect x=\"12\" y=\"4\" width=\"10\" height=\"5.3\" fill=\"#D9622B\"/></svg>"
+ },
+ {
   "slug": "stati",
   "title": "Статьи о ремонте",
   "icon": ""
