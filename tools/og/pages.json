@@ -105,6 +105,11 @@
   "icon": "<svg width=\"34\" height=\"34\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"#1E2226\" stroke-width=\"1.6\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M3 15l9-9 9 9z\" fill=\"#D9622B\"/><path d=\"M12 15v6\"/></svg>"
  },
  {
+  "slug": "skolko-sokhnet-styazhka",
+  "title": "Сколько сохнет стяжка, штукатурка и наливной пол",
+  "icon": "<svg width=\"34\" height=\"34\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"#1E2226\" stroke-width=\"1.6\" aria-hidden=\"true\"><rect x=\"2\" y=\"14\" width=\"20\" height=\"6\" fill=\"#D9622B\"/><path d=\"M2 10h20M2 6h20\"/></svg>"
+ },
+ {
   "slug": "stati",
   "title": "Статьи о ремонте",
   "icon": ""
